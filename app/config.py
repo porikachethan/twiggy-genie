@@ -1,0 +1,37 @@
+"""Settings from the environment / .env. Secret fields are kept out of repr()."""
+
+import os
+from dataclasses import dataclass, field
+from functools import lru_cache
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+@dataclass(frozen=True)
+class Settings:
+    database_url: str = field(repr=False)
+    jwt_secret: str = field(repr=False)
+    sim_step_seconds: float
+
+
+def _required(name: str) -> str:
+    value = os.getenv(name, "").strip()
+    if not value:
+        raise RuntimeError(f"{name} is not set (see .env.example)")
+    return value
+
+
+@lru_cache
+def get_settings() -> Settings:
+    load_dotenv(ROOT / ".env")
+    step = float(os.getenv("SIM_STEP_SECONDS", "20"))
+    if step <= 0:
+        raise RuntimeError("SIM_STEP_SECONDS must be greater than 0")
+    return Settings(
+        database_url=_required("DATABASE_URL"),
+        jwt_secret=_required("JWT_SECRET"),
+        sim_step_seconds=step,
+    )
