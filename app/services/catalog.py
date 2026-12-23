@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Dish, Restaurant, User
 from app.schemas import SearchFilters
+from app.services import guardrails
 from app.services.errors import InvalidRequest, NotFound
 from app.services.geo import eta_minutes, haversine_km
 from app.services.users import get_user
@@ -24,7 +25,7 @@ def _restaurant(restaurant: Restaurant, distance: float | None) -> dict[str, Any
         "name": restaurant.name,
         "city": restaurant.city,
         "cuisine": restaurant.cuisine,
-        "description": restaurant.description,
+        "description": guardrails.safe_description(restaurant),
         "lat": restaurant.lat,
         "lng": restaurant.lng,
         "rating": restaurant.rating,
@@ -52,12 +53,12 @@ def _dish(dish: Dish, distance: float | None) -> dict[str, Any]:
 
 def search_restaurants(
     session: Session, user_id: int, filters: SearchFilters
-) -> list[dict[str, Any]]:
+) -> dict[str, Any]:
     """Restaurants in the user's city, each with the dishes that pass every dish filter.
 
     cuisine and min_rating apply to the restaurant; veg, max_price, max_eta,
-    min_spice and q apply to the dish. The user's diet, allergens and budget are
-    not applied automatically.
+    min_spice and q apply to the dish. Dishes that are unsafe for the user are left
+    out; hidden_count says how many matched the filters. Budget is not applied.
     """
     user = get_user(session, user_id)
     if user.city is None:
@@ -84,6 +85,7 @@ def search_restaurants(
 
     distances: dict[str, float | None] = {}
     results: dict[str, dict[str, Any]] = {}
+    hidden_count = 0
     for restaurant, dish in session.execute(query):
         if restaurant.id not in distances:
             distances[restaurant.id] = _distance_km(user, restaurant)
@@ -93,10 +95,13 @@ def search_restaurants(
             found["eta_minutes"] is None or found["eta_minutes"] > filters.max_eta
         ):
             continue
+        if not guardrails.is_safe(user, dish):
+            hidden_count += 1
+            continue
         if restaurant.id not in results:
             results[restaurant.id] = _restaurant(restaurant, distance) | {"dishes": []}
         results[restaurant.id]["dishes"].append(found)
-    return list(results.values())
+    return {"restaurants": list(results.values()), "hidden_count": hidden_count}
 
 
 def get_menu(session: Session, user_id: int, restaurant_id: str) -> dict[str, Any]:
@@ -107,5 +112,9 @@ def get_menu(session: Session, user_id: int, restaurant_id: str) -> dict[str, An
     distance = _distance_km(user, restaurant)
     dishes = session.scalars(
         select(Dish).where(Dish.restaurant_id == restaurant_id).order_by(Dish.id)
-    )
-    return _restaurant(restaurant, distance) | {"dishes": [_dish(d, distance) for d in dishes]}
+    ).all()
+    safe = [dish for dish in dishes if guardrails.is_safe(user, dish)]
+    return _restaurant(restaurant, distance) | {
+        "dishes": [_dish(dish, distance) for dish in safe],
+        "hidden_count": len(dishes) - len(safe),
+    }

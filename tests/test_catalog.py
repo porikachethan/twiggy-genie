@@ -8,7 +8,7 @@ def search(client, auth):
     def run(**params) -> dict[str, list[str]]:
         response = client.get("/api/restaurants", headers=auth, params=params)
         assert response.status_code == 200, response.text
-        return {r["id"]: [d["id"] for d in r["dishes"]] for r in response.json()}
+        return {r["id"]: [d["id"] for d in r["dishes"]] for r in response.json()["restaurants"]}
 
     return run
 
@@ -23,7 +23,7 @@ def test_eta_formula():
 def test_search_is_limited_to_the_users_city(client, search, login_as):
     assert search() == {"R1": ["D1", "D2", "D3"], "R2": ["D4", "D7"], "R3": ["D5"]}
     pune = client.get("/api/restaurants", headers=login_as("Pune")).json()
-    assert [r["id"] for r in pune] == ["R4"]
+    assert [r["id"] for r in pune["restaurants"]] == ["R4"]
 
 
 @pytest.mark.parametrize(

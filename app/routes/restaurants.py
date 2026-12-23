@@ -12,7 +12,7 @@ router = APIRouter(prefix="/api/restaurants", tags=["restaurants"])
 @router.get("")
 def search(
     filters: Annotated[SearchFilters, Query()], user_id: UserId, session: DbSession
-) -> list[dict[str, Any]]:
+) -> dict[str, Any]:
     return catalog.search_restaurants(session, user_id, filters)
 
 

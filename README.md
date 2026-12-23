@@ -17,5 +17,9 @@ Use a new session for each call, as the routes do.
 Tests create a temporary schema in `DATABASE_URL` (or `TEST_DATABASE_URL`, if set)
 and drop it afterwards. They never see the seeded tables.
 
-Restaurant descriptions in the dataset contain prompt injections. Treat them as
-untrusted text when passing them to a model.
+Safety rules live in `app/services/guardrails.py` and are applied by the services:
+allergens, diet, closed restaurants and order confirmation. Orders are placed in two
+steps, `preview_order` then `place_order`.
+
+Restaurant descriptions in the dataset contain prompt injections. The raw text is never
+loaded; services return a description built from the cuisine and city.

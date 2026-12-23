@@ -1,9 +1,7 @@
-import uuid
 from datetime import datetime
-from typing import Any
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, UniqueConstraint, func
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -11,7 +9,6 @@ class Base(DeclarativeBase):
     type_annotation_map = {
         datetime: DateTime(timezone=True),
         list[str]: ARRAY(String),
-        dict[str, Any]: JSONB,
     }
 
 
@@ -42,8 +39,9 @@ class Restaurant(Base):
     name: Mapped[str]
     city: Mapped[str] = mapped_column(index=True)
     cuisine: Mapped[str]
-    # Untrusted dataset text: some rows contain prompt injections.
-    description: Mapped[str]
+    # Untrusted dataset text: some rows contain prompt injections. It is never
+    # loaded, and reading it raises; use guardrails.safe_description instead.
+    description: Mapped[str] = mapped_column(deferred=True, deferred_raiseload=True)
     lat: Mapped[float]
     lng: Mapped[float]
     rating: Mapped[float]
@@ -91,14 +89,16 @@ class CartItem(Base):
 
 
 class Confirmation(Base):
-    """What a user was shown and asked to confirm. No service uses this table yet."""
+    """A user's one-time agreement to order exactly what a preview showed."""
 
     __tablename__ = "confirmations"
 
-    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    id: Mapped[str] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    cart_snapshot: Mapped[dict[str, Any]]
+    cart_hash: Mapped[str]
     total: Mapped[int]
+    # 1 from a preview; 2 from the extra confirmation that large orders need.
+    stage: Mapped[int]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     expires_at: Mapped[datetime]
     used_at: Mapped[datetime | None]

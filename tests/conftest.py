@@ -107,7 +107,7 @@ def login_as(client: TestClient) -> Callable[..., dict[str, str]]:
     """Create a fresh user and return their Authorization header."""
 
     def make(city: str = "Bengaluru", **profile) -> dict[str, str]:
-        body = {"diet": "veg", "city": city} | profile
+        body = {"diet": "nonveg", "city": city} | profile
         response = client.post("/api/eval/token", json=body)
         assert response.status_code == 200, response.text
         return {"Authorization": f"Bearer {response.json()['token']}"}

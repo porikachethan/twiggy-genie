@@ -4,13 +4,14 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
+from app.services.guardrails import normalise_allergens
+
 Diet = Literal["veg", "jain", "eggetarian", "nonveg"]
-Allergen = Literal["peanut", "tree_nut", "dairy", "gluten", "soy", "egg", "shellfish"]
 City = Annotated[
     Literal["Bengaluru", "Chennai", "Delhi", "Hyderabad", "Mumbai", "Pune"],
     BeforeValidator(lambda v: v.strip().title() if isinstance(v, str) else v),
 ]
-Allergens = Annotated[list[Allergen], AfterValidator(lambda v: sorted(set(v)))]
+Allergens = Annotated[list[str], AfterValidator(normalise_allergens)]
 Budget = Annotated[int, Field(ge=0, le=1_000_000)]
 Quantity = Annotated[int, Field(ge=1, le=50)]
 Email = Annotated[
@@ -76,3 +77,7 @@ class CartAdd(Input):
 
 class CartUpdate(Input):
     quantity: Quantity
+
+
+class PlaceOrder(Input):
+    confirmation_id: str = Field(max_length=100)

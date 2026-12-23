@@ -7,7 +7,9 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.models import Cart, CartItem, Dish, Restaurant
+from app.services import guardrails
 from app.services.errors import Conflict, InvalidRequest, NotFound
+from app.services.users import get_user
 
 MAX_QUANTITY = 50
 
@@ -32,15 +34,9 @@ def cart_lines(session: Session, user_id: int) -> list[tuple[CartItem, Dish]]:
         .join(Dish, Dish.id == CartItem.dish_id)
         .where(Cart.user_id == user_id)
         .order_by(CartItem.id)
+        .execution_options(populate_existing=True)
     )
     return [(item, dish) for item, dish in rows]
-
-
-def ensure_open(restaurant: Restaurant) -> None:
-    if not restaurant.is_open:
-        raise Conflict(
-            "restaurant_closed", f"{restaurant.name} is closed and is not taking orders."
-        )
 
 
 def _find_item(session: Session, user_id: int, dish_id: str) -> CartItem | None:
@@ -96,7 +92,8 @@ def add_item(session: Session, user_id: int, dish_id: str, quantity: int = 1) ->
     if dish is None:
         raise NotFound("dish_not_found", "No dish has that id.")
     restaurant = session.get_one(Restaurant, dish.restaurant_id)
-    ensure_open(restaurant)
+    guardrails.ensure_open(restaurant)
+    guardrails.ensure_safe(get_user(session, user_id), [dish])
 
     cart = lock_cart(session, user_id)
     if cart.restaurant_id not in (None, restaurant.id):

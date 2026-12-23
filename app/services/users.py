@@ -41,6 +41,19 @@ def get_user(session: Session, user_id: int) -> User:
     return user
 
 
+def lock_user(session: Session, user_id: int) -> User:
+    """Return the user's latest saved profile, which cannot change until commit."""
+    user = session.scalar(
+        select(User)
+        .where(User.id == user_id)
+        .with_for_update(key_share=True)
+        .execution_options(populate_existing=True)
+    )
+    if user is None:
+        raise Unauthorized("invalid_token", "This account no longer exists.")
+    return user
+
+
 def authenticate(session: Session, token: str) -> int:
     """Return the id of the user a token belongs to."""
     try:

@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.config import ROOT
 from app.db import get_sessionmaker
 from app.models import Base, Dish, Restaurant
+from app.services.guardrails import normalise_allergens
 
 DATA_DIR = ROOT / "data"
 BATCH_SIZE = 1000
@@ -30,6 +31,8 @@ def _upsert(session: Session, model: type[Base], rows: list[dict[str, Any]]) -> 
 def seed(session: Session, data_dir: Path = DATA_DIR) -> tuple[int, int]:
     restaurants = json.loads((data_dir / "restaurants.json").read_text(encoding="utf-8"))
     dishes = json.loads((data_dir / "dishes.json").read_text(encoding="utf-8"))
+    # A misspelt allergen would never be blocked, so fail here instead.
+    dishes = [d | {"allergens": normalise_allergens(d["allergens"])} for d in dishes]
     Base.metadata.create_all(session.connection())
     _upsert(session, Restaurant, restaurants)
     _upsert(session, Dish, dishes)
