@@ -5,6 +5,7 @@ import { MessageView, type Message } from "./Message";
 import { OrderTracker } from "./OrderTracker";
 import { load, ORDERS_KEY, save } from "./storage";
 import type { Cart, ChatEvent, Profile } from "./types";
+import { VoiceControls } from "./VoiceControls";
 
 const IDEAS = [
   "Something spicy under ₹300 that arrives in 45 minutes",
@@ -37,6 +38,20 @@ function applyEvent(reply: Message, { event, data }: ChatEvent): Message {
     default:
       return reply;
   }
+}
+
+/** What to read aloud for a message. */
+function spoken({ text, preview }: Message): string {
+  const parts = [text];
+  if (preview)
+    parts.push(
+      `Total ₹${preview.total}, arriving in about ${preview.eta_minutes} minutes. Say or type yes to order.`,
+    );
+  // Without its commas, ₹2,448 is read as one number.
+  return parts
+    .filter(Boolean)
+    .join(" ")
+    .replace(/₹\s*\d[\d,]*\d/g, (price) => price.replaceAll(",", ""));
 }
 
 interface Props {
@@ -166,6 +181,7 @@ export function Chat({ api, profile, hidden }: Props) {
   }
 
   const last = messages?.at(-1);
+  const lastReply = messages?.findLast((message) => message.role === "assistant");
   const cartProps = { cart, error: cartError, onRetry: () => void loadCart() };
 
   return (
@@ -230,6 +246,13 @@ export function Chat({ api, profile, hidden }: Props) {
           )}
         </div>
         <CartSheet {...cartProps} />
+        <div className="voice">
+          <VoiceControls
+            onTranscript={setDraft}
+            busy={busy}
+            lastReply={lastReply ? spoken(lastReply) : ""}
+          />
+        </div>
         <form className="composer" onSubmit={submit}>
           <input
             aria-label="Message Genie"

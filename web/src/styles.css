@@ -382,6 +382,23 @@ legend {
 .ideas button:hover {
   border-color: var(--leaf);
 }
+.voice button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.voice button:hover:enabled {
+  border-color: var(--leaf);
+}
+.voice button[aria-pressed="true"] {
+  border-color: var(--leaf);
+  background: var(--leaf-soft);
+}
+.voice [role="alert"] {
+  color: var(--danger);
+}
 .composer {
   display: flex;
   gap: 8px;
