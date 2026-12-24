@@ -1,0 +1,128 @@
+"""Streaming calls to Groq, with retries."""
+
+import asyncio
+from collections.abc import Callable
+from dataclasses import dataclass
+from functools import lru_cache
+from typing import Any
+
+import groq
+
+from app.config import get_settings
+
+TRIES = 3
+# Groq can ask for a wait of many minutes once a daily limit is reached.
+LONGEST_WAIT = 60.0
+
+
+class BadToolCall(Exception):
+    """The model made a tool call that cannot be run. The message says why."""
+
+
+class StreamStopped(Exception):
+    """Groq ended a reply early."""
+
+
+@dataclass
+class ToolCall:
+    id: str
+    name: str = ""
+    arguments: str = ""
+
+
+@dataclass
+class Reply:
+    content: str = ""
+    tool_call: ToolCall | None = None
+    tokens: int = 0
+
+
+@lru_cache
+def get_groq() -> groq.AsyncGroq:
+    settings = get_settings()
+    if not settings.groq_api_key or not settings.llm_model:
+        raise RuntimeError("GROQ_API_KEY and LLM_MODEL must be set to use the chat")
+    # complete() does the retrying.
+    return groq.AsyncGroq(api_key=settings.groq_api_key, max_retries=0, timeout=60)
+
+
+async def complete(
+    messages: list[dict[str, Any]],
+    tools: list[dict[str, Any]],
+    tool_choice: str,
+    on_token: Callable[[str], None],
+) -> Reply:
+    """Get one model reply, passing its text to on_token as it arrives."""
+    for attempt in range(1, TRIES + 1):
+        reply = Reply()
+        try:
+            await _stream(reply, messages, tools, tool_choice, on_token)
+            return reply
+        except groq.APIError as error:
+            if _error_code(error) == "tool_use_failed":
+                raise BadToolCall(error.message) from error
+            wait = _retry_wait(error, attempt)
+            # Once text has been shown, starting again would repeat it.
+            if attempt == TRIES or wait is None or wait > LONGEST_WAIT or reply.content:
+                raise
+            await asyncio.sleep(wait)
+    raise AssertionError("unreachable")
+
+
+async def _stream(
+    reply: Reply,
+    messages: list[dict[str, Any]],
+    tools: list[dict[str, Any]],
+    tool_choice: str,
+    on_token: Callable[[str], None],
+) -> None:
+    stream = await get_groq().chat.completions.create(
+        model=get_settings().llm_model,
+        messages=messages,
+        tools=tools,
+        tool_choice=tool_choice,
+        temperature=0.2,
+        reasoning_effort="low",
+        include_reasoning=False,
+        parallel_tool_calls=False,
+        stream=True,
+    )
+    async for chunk in stream:
+        usage = (chunk.x_groq and chunk.x_groq.usage) or chunk.usage
+        if usage:
+            reply.tokens = usage.total_tokens
+        if chunk.x_groq and chunk.x_groq.error:
+            if "tool_use_failed" in chunk.x_groq.error:
+                raise BadToolCall(chunk.x_groq.error)
+            raise StreamStopped(chunk.x_groq.error)
+        for choice in chunk.choices:
+            if choice.delta.content:
+                reply.content += choice.delta.content
+                on_token(choice.delta.content)
+            for part in choice.delta.tool_calls or []:
+                if part.index != 0:
+                    continue  # Parallel calls are off; if more arrive, only the first runs.
+                if reply.tool_call is None:
+                    reply.tool_call = ToolCall(id=part.id or "call_0")
+                if part.function:
+                    reply.tool_call.name += part.function.name or ""
+                    reply.tool_call.arguments += part.function.arguments or ""
+
+
+def _error_code(error: groq.APIError) -> str | None:
+    body = error.body
+    if isinstance(body, dict):
+        body = body.get("error", body)
+    return body.get("code") if isinstance(body, dict) else None
+
+
+def _retry_wait(error: groq.APIError, attempt: int) -> float | None:
+    """Seconds to wait before trying again, or None if that would not help."""
+    if isinstance(error, groq.RateLimitError):
+        try:
+            return max(0.0, float(error.response.headers["retry-after"]))
+        except (KeyError, ValueError):
+            return 2.0**attempt
+    if isinstance(error, (groq.APIConnectionError, groq.InternalServerError)):
+        return 2.0 ** (attempt - 1)
+    return None

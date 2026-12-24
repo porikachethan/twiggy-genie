@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DataError
 
 from app.mcp_server import BearerAuth, mcp
-from app.routes import cart, orders, restaurants, users
+from app.routes import cart, chat, orders, restaurants, users
 from app.routes.deps import DbSession
 from app.services import errors
 from app.services.guardrails import GuardrailError
@@ -37,6 +37,7 @@ app.include_router(users.router)
 app.include_router(restaurants.router)
 app.include_router(cart.router)
 app.include_router(orders.router)
+app.include_router(chat.router)
 # Not app.mount: the MCP app already serves /mcp, so mounting would give /mcp/mcp.
 app.router.routes.extend(mcp_app.routes)
 

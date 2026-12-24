@@ -1,7 +1,8 @@
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from functools import lru_cache
 from typing import Any
 
+import anyio.to_thread
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
@@ -26,3 +27,13 @@ def get_session() -> Iterator[Session]:
     """One session per request. Services commit; anything uncommitted rolls back."""
     with get_sessionmaker()() as session:
         yield session
+
+
+async def in_session[T](service: Callable[..., T], *args: Any) -> T:
+    """Run service(session, *args) in a thread, for async code. Uses a new session."""
+
+    def work() -> T:
+        with get_sessionmaker()() as session:
+            return service(session, *args)
+
+    return await anyio.to_thread.run_sync(work)

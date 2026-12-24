@@ -21,6 +21,22 @@ The MCP server is at `/mcp` (streamable HTTP) and takes the same bearer tokens a
 Its tools are in `app/mcp_server.py` and only call the services. When deploying, add the
 public host name to `ALLOWED_HOSTS`, or `/mcp` rejects every request.
 
+## Chat
+
+`POST /api/chat` with `{"message": "..."}` streams Genie's answer as server-sent events:
+`token`, `tool_start`, `tool_end`, `cart`, `preview`, `order`, `error` and `done`.
+`GET /api/chat/history` returns the conversation, and `GET /api/orders/{id}/events` streams
+an order's `status` changes. All need the bearer token, so read them with `fetch`;
+`EventSource` cannot send headers.
+
+The agent in `app/agent/` uses Groq and reaches the tools through this app's own `/mcp`
+(`MCP_URL`, by default this machine on `PORT`). The model never gets `place_order`. A preview
+ends the turn, and only a plain yes as the next message places the order, in code.
+
+A database from before the chat was added needs `python -m app.seed` again for the new tables.
+
+## Safety
+
 Safety rules live in `app/services/guardrails.py` and are applied by the services:
 allergens, diet, closed restaurants and order confirmation. Orders are placed in two
 steps, `preview_order` then `place_order`.

@@ -15,7 +15,7 @@ from starlette.responses import JSONResponse
 
 from app import mcp_models as models
 from app.db import get_sessionmaker
-from app.schemas import Quantity, SearchFilters
+from app.schemas import QUERY_HELP, Quantity, SearchFilters
 from app.services import carts, catalog, orders, users
 from app.services.auth import verify_token  # returns user id or None
 from app.services.errors import ServiceError
@@ -82,7 +82,7 @@ async def _call(service: Callable[..., Any], *args: Any) -> Any:
 @mcp.tool()
 async def search_restaurants(
     query: Annotated[
-        str | None, Field(max_length=100, description="Words to find in the dish name")
+        str | None, Field(max_length=100, description=QUERY_HELP)
     ] = None,
     cuisine: Annotated[
         str | None, Field(max_length=100, description="Exact cuisine, such as Chinese")

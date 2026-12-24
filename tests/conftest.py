@@ -5,14 +5,20 @@ cannot read or change seeded data even by mistake.
 """
 
 import os
+import threading
+import time
 import uuid
 from collections.abc import Callable, Iterator
+from dataclasses import replace
 
 import pytest
+import uvicorn
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
+from app import db, mcp_server
+from app.agent import tools
 from app.config import get_settings
 from app.db import build_engine, get_session
 from app.main import app
@@ -126,3 +132,36 @@ def user_id(auth) -> int:
 
     token = auth["Authorization"].removeprefix("Bearer ")
     return int(jwt.decode(token, options={"verify_signature": False})["sub"])
+
+
+@pytest.fixture(scope="session")
+def anyio_backend() -> str:
+    return "asyncio"
+
+
+@pytest.fixture(scope="session")
+def server_url(engine: Engine) -> Iterator[str]:
+    """Run the app, lifespan included. Shared because the lifespan can run only once."""
+    factory = sessionmaker(engine, expire_on_commit=False)
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="warning"))
+    thread = threading.Thread(target=server.run, daemon=True)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(mcp_server, "get_sessionmaker", lambda: factory)
+        patch.setattr(db, "get_sessionmaker", lambda: factory)
+        thread.start()
+        deadline = time.monotonic() + 15
+        while not server.started:
+            assert thread.is_alive() and time.monotonic() < deadline, "server did not start"
+            time.sleep(0.05)
+        port = server.servers[0].sockets[0].getsockname()[1]
+        url = f"http://127.0.0.1:{port}"
+        settings = replace(get_settings(), mcp_url=f"{url}/mcp")
+        patch.setattr(tools, "get_settings", lambda: settings)
+        yield url
+        server.should_exit = True
+        thread.join(timeout=15)
+
+
+@pytest.fixture
+def mcp_url(server_url: str) -> str:
+    return f"{server_url}/mcp"

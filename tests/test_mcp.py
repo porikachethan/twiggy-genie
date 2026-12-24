@@ -1,21 +1,16 @@
 """The MCP server, tested over HTTP with the official client against a real uvicorn."""
 
-import threading
-import time
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
 import anyio
 import httpx
 import pytest
-import uvicorn
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
-from sqlalchemy.orm import sessionmaker
 
 from app import mcp_server
-from app.main import app
 
 pytestmark = pytest.mark.anyio
 
@@ -23,30 +18,6 @@ TOOLS = {
     "search_restaurants", "get_menu", "add_to_cart", "view_cart",
     "preview_order", "place_order", "track_order", "cancel_order",
 }  # fmt: skip
-
-
-@pytest.fixture(scope="module")
-def anyio_backend() -> str:
-    return "asyncio"
-
-
-@pytest.fixture(scope="module")
-def mcp_url(engine) -> Iterator[str]:
-    """Run the app, lifespan included. Module-wide because the lifespan can run only once."""
-    factory = sessionmaker(engine, expire_on_commit=False)
-    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="warning"))
-    thread = threading.Thread(target=server.run, daemon=True)
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(mcp_server, "get_sessionmaker", lambda: factory)
-        thread.start()
-        deadline = time.monotonic() + 15
-        while not server.started:
-            assert thread.is_alive() and time.monotonic() < deadline, "server did not start"
-            time.sleep(0.05)
-        port = server.servers[0].sockets[0].getsockname()[1]
-        yield f"http://127.0.0.1:{port}/mcp"
-        server.should_exit = True
-        thread.join(timeout=15)
 
 
 @asynccontextmanager

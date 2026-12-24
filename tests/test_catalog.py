@@ -77,3 +77,12 @@ def test_unknown_menu_and_missing_auth(client, auth):
 def test_nul_byte_is_a_client_error(client, auth):
     response = client.get("/api/restaurants", headers=auth, params={"q": "\x00"})
     assert response.status_code == 422
+
+
+def test_query_finds_a_restaurant_by_name_when_no_dish_matches(client, auth):
+    def search(q):
+        found = client.get("/api/restaurants", headers=auth, params={"q": q}).json()
+        return {r["id"]: [d["id"] for d in r["dishes"]] for r in found["restaurants"]}
+
+    assert search("restaurant r2") == {"R2": ["D4", "D7"]}
+    assert search("restaurant r99") == {}

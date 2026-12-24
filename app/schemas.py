@@ -2,7 +2,15 @@
 
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 from app.services.guardrails import normalise_allergens
 
@@ -60,6 +68,9 @@ class ProfileUpdate(Input):
         return self
 
 
+QUERY_HELP = "Words in the dish name, or in the restaurant name if no dish matches"
+
+
 class SearchFilters(Input):
     cuisine: str | None = Field(None, max_length=100)
     veg: bool = False
@@ -67,7 +78,7 @@ class SearchFilters(Input):
     min_rating: float | None = Field(None, ge=0, le=5)
     max_eta: int | None = Field(None, ge=0)
     min_spice: int | None = Field(None, ge=0, le=5)
-    q: str | None = Field(None, max_length=100, description="Words to find in the dish name")
+    q: str | None = Field(None, max_length=100, description=QUERY_HELP)
 
 
 class CartAdd(Input):
@@ -81,3 +92,17 @@ class CartUpdate(Input):
 
 class PlaceOrder(Input):
     confirmation_id: str = Field(max_length=100)
+
+
+class RemoveFromCart(Input):
+    dish_id: str = Field(max_length=20)
+
+
+class SetCartQuantity(RemoveFromCart):
+    quantity: Quantity
+
+
+class ChatRequest(Input):
+    message: Annotated[str, StringConstraints(strip_whitespace=True)] = Field(
+        min_length=1, max_length=1000
+    )
