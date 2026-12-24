@@ -83,10 +83,12 @@ class _Genie:
         else:
             await self._converse(toolbox)
 
-    def say(self, text: str) -> None:
+    def say(self, text: str, *, display_only: bool = False) -> None:
         """End the turn with a message written by this code, not the model."""
         self.emit("token", {"text": text})
         self._finish(text)
+        if display_only:
+            self.new_messages[-1][chat.DISPLAY_ONLY] = True
 
     def fail(self, text: str) -> None:
         self.emit("error", {"message": text})
@@ -192,7 +194,8 @@ class _Genie:
             self.say(SUPERSEDED)
             return
         self.emit("preview", preview)
-        self.say(_describe_preview(preview))
+        # Shown this text, the model copies it next time instead of calling preview_order.
+        self.say(_describe_preview(preview), display_only=True)
 
     async def _place_order(self, toolbox: Toolbox, confirmation_id: str) -> None:
         arguments = {"confirmation_id": confirmation_id}

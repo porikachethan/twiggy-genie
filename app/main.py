@@ -12,6 +12,7 @@ from app.routes.deps import DbSession
 from app.services import errors
 from app.services.guardrails import GuardrailError
 from app.services.health import database_is_up
+from app.web import add_web
 
 STATUS_CODES: dict[type[errors.ServiceError], int] = {
     errors.InvalidRequest: 400,
@@ -68,3 +69,6 @@ def health(session: DbSession) -> JSONResponse:
     if database_is_up(session):
         return JSONResponse({"status": "ok"})
     return JSONResponse({"status": "database unavailable"}, 503)
+
+
+add_web(app)

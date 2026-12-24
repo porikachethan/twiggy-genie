@@ -86,3 +86,8 @@ def test_query_finds_a_restaurant_by_name_when_no_dish_matches(client, auth):
 
     assert search("restaurant r2") == {"R2": ["D4", "D7"]}
     assert search("restaurant r99") == {}
+
+
+def test_part_of_a_cuisine_name_is_enough(client, auth):
+    found = client.get("/api/restaurants", headers=auth, params={"cuisine": "indian"}).json()
+    assert {r["id"] for r in found["restaurants"]} == {"R1", "R3"}

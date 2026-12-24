@@ -59,7 +59,7 @@ async def complete(
             await _stream(reply, messages, tools, tool_choice, on_token)
             return reply
         except groq.APIError as error:
-            if _error_code(error) == "tool_use_failed":
+            if _is_bad_output(error):
                 raise BadToolCall(error.message) from error
             wait = _retry_wait(error, attempt)
             # Once text has been shown, starting again would repeat it.
@@ -109,11 +109,18 @@ async def _stream(
                     reply.tool_call.arguments += part.function.arguments or ""
 
 
-def _error_code(error: groq.APIError) -> str | None:
+def _is_bad_output(error: groq.APIError) -> bool:
+    """Whether Groq rejected what the model wrote, rather than our request.
+
+    The code is tool_use_failed, or another one when the output could not be parsed at
+    all. Every such error comes with the failed_generation.
+    """
     body = error.body
     if isinstance(body, dict):
         body = body.get("error", body)
-    return body.get("code") if isinstance(body, dict) else None
+    if not isinstance(body, dict):
+        return False
+    return body.get("code") == "tool_use_failed" or "failed_generation" in body
 
 
 def _retry_wait(error: groq.APIError, attempt: int) -> float | None:

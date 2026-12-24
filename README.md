@@ -21,6 +21,19 @@ The MCP server is at `/mcp` (streamable HTTP) and takes the same bearer tokens a
 Its tools are in `app/mcp_server.py` and only call the services. When deploying, add the
 public host name to `ALLOWED_HOSTS`, or `/mcp` rejects every request.
 
+## Web UI
+
+The React app is in `web/`. For development, start the API on port 8000, then:
+
+```sh
+cd web
+npm install
+npm run dev                       # http://localhost:5173, with /api passed to port 8000
+```
+
+In production, `npm run build` creates `web/dist`, and the API serves it at `/`. Build before
+starting the API, which looks for `web/dist` once. Without a build, only the API is served.
+
 ## Chat
 
 `POST /api/chat` with `{"message": "..."}` streams Genie's answer as server-sent events:

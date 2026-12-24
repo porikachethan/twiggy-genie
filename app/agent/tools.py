@@ -151,7 +151,8 @@ def _dishes(dishes: list[dict[str, Any]], limit: int) -> dict[str, Any]:
     fields = ("id", "name", "price", "veg_type", "spice_level", "allergens", "rating")
     shown: dict[str, Any] = {"dishes": [_pick(d, *fields, "eta_minutes") for d in best]}
     if len(dishes) > limit:
-        shown["dishes_not_shown"] = len(dishes) - limit
+        more = len(dishes) - limit
+        shown["not_shown"] = f"{more} more dishes. Search by dish name to find one of them."
     return shown
 
 

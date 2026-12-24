@@ -79,13 +79,19 @@ async def _call(service: Callable[..., Any], *args: Any) -> Any:
         raise ToolError("internal_error: Something went wrong. Try again later.") from error
 
 
+CUISINE_HELP = (
+    "Only if the user names a cuisine. One of: "
+    "Biryani, Chinese, Desserts, Healthy, North Indian, Seafood, South Indian, Street Food"
+)
+
+
 @mcp.tool()
 async def search_restaurants(
     query: Annotated[
         str | None, Field(max_length=100, description=QUERY_HELP)
     ] = None,
     cuisine: Annotated[
-        str | None, Field(max_length=100, description="Exact cuisine, such as Chinese")
+        str | None, Field(max_length=100, description=CUISINE_HELP)
     ] = None,
     veg: Annotated[bool | None, Field(description="True for veg dishes only")] = None,
     max_price: Annotated[int | None, Field(ge=0, description="Highest dish price")] = None,

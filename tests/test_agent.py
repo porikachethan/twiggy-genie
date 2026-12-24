@@ -37,6 +37,12 @@ def groq_error(status: int, code: str, message: str = "Nope", **headers: str) ->
     return kind(message, response=response, body={"error": {"code": code, "message": message}})
 
 
+def unparsed_output() -> groq.APIError:
+    """What Groq sends in the middle of a stream when it cannot parse the model's output."""
+    body = {"message": "Parsing failed.", "code": "output_parse_failed", "failed_generation": "{"}
+    return groq.APIError(body["message"], httpx.Request("POST", "https://groq.test"), body=body)
+
+
 @dataclass
 class FakeGroq:
     """Replies from a script: text, a (tool, arguments) pair, or an exception."""
@@ -225,6 +231,10 @@ def test_yes_but_make_it_two_does_not_order(chat, order_count, pending):
     assert data_of(events, "cart")["total"] == 600
     assert "order" not in names(events)
     assert (order_count(), pending()) == (0, None)
+    # The model sees the preview's data, but not the text it could copy.
+    seen = json.dumps(chat.model.requests[-1]["messages"])
+    assert "preview_order" in seen
+    assert "Reply yes to order" not in seen
     # The old preview is gone, so a plain yes needs a new one.
     events = chat.say("yes", PREVIEW)
     assert data_of(events, "preview")["total"] == 600
@@ -347,10 +357,11 @@ def test_waits_for_retry_after_on_429(chat, monkeypatch):
     ("bad", "reason"),
     [
         (groq_error(400, "tool_use_failed", "Failed to call a function"), "Failed to call"),
+        (unparsed_output(), "Parsing failed"),
         (("get_menu", "{oops"), "not valid JSON"),
         (("add_to_cart", {"dish_id": "D1", "quantity": 0}), "minimum"),
     ],
-    ids=["tool_use_failed", "bad_json", "bad_value"],
+    ids=["tool_use_failed", "unparsed", "bad_json", "bad_value"],
 )
 def test_bad_tool_calls_are_retried_once_with_the_error(chat, bad, reason):
     chat.say("hi", bad, "Hello!")
@@ -391,11 +402,12 @@ def test_the_model_sees_few_results_with_few_fields():
     assert (len(seen["restaurants"]), seen["restaurants_not_shown"]) == (5, 7)
     first = seen["restaurants"][0]
     assert [d["id"] for d in first["dishes"]] == ["D19", "D18", "D17"]
-    assert first["dishes_not_shown"] == 17
+    assert first["not_shown"].startswith("17 more")
     assert not {"lat", "description"} & set(first)
 
     menu = for_model("get_menu", Result(True, place | {"dishes": dishes(20), "hidden_count": 0}))
-    assert (len(menu["dishes"]), menu["dishes_not_shown"]) == (8, 12)
+    assert len(menu["dishes"]) == 8
+    assert menu["not_shown"].startswith("12 more")
     assert "prep_minutes" not in menu["dishes"][0]
 
 

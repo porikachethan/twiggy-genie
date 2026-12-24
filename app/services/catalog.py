@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
 from app.models import Dish, Restaurant, User
@@ -72,7 +72,8 @@ def search_restaurants(
         .order_by(Restaurant.is_open.desc(), Restaurant.rating.desc(), Restaurant.id, Dish.id)
     )
     if filters.cuisine and filters.cuisine.strip():
-        query = query.where(func.lower(Restaurant.cuisine) == filters.cuisine.strip().lower())
+        # Part of the name is enough, so Indian finds both North Indian and South Indian.
+        query = query.where(Restaurant.cuisine.icontains(filters.cuisine.strip(), autoescape=True))
     if filters.min_rating is not None:
         query = query.where(Restaurant.rating >= filters.min_rating)
     if filters.veg:

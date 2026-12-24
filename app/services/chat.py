@@ -17,6 +17,8 @@ from app.services.users import get_profile
 
 TURNS_KEPT = 6
 HISTORY_LIMIT = 100
+# Marks a message that is in the user's history but is not sent to the model.
+DISPLAY_ONLY = "display_only"
 
 Message = dict[str, Any]
 
@@ -70,7 +72,8 @@ def begin_turn(session: Session, user_id: int, text: str) -> Turn:
         .where(ChatMessage.user_id == user_id, ChatMessage.turn > chat.turn - TURNS_KEPT)
         .order_by(ChatMessage.turn, ChatMessage.id)
     ).all()
-    turn = Turn(user_id, chat.turn, text, list(messages), pending, profile, cart)
+    for_model = [message for message in messages if DISPLAY_ONLY not in message]
+    turn = Turn(user_id, chat.turn, text, for_model, pending, profile, cart)
     session.commit()
     return turn
 
