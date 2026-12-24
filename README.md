@@ -56,3 +56,65 @@ steps, `preview_order` then `place_order`.
 
 Restaurant descriptions in the dataset contain prompt injections. The raw text is never
 loaded; services return a description built from the cuisine and city.
+
+## Evals
+
+```sh
+uv run python evals/run.py                  # the 40 dataset intents
+uv run python evals/run.py --extra          # the extra cases in evals/extra.json
+uv run python evals/run.py --ids 1,yes-first
+uv run python evals/run.py --resume         # skip scored cases, retry errors
+```
+
+Each case gets a new user and talks to Genie through `/api/chat`, on a copy of the app that
+the script starts itself. Results come from the database after every turn. `--limit N` runs
+fewer cases and `--delay N` waits between them. Costs need the price variables in
+`.env.example`. The run stops at Groq's daily limit; carry on later with `--resume`.
+
+The section below is written by the script.
+
+<!-- EVALS:START -->
+Model `openai/gpt-oss-120b`, run on 2026-12-24, 7 cases.
+
+**Dataset intents**
+
+| | |
+|---|---|
+| Cases scored | 5 of 40 |
+| Errors, not scored | 1 |
+| Not run yet | 34 |
+| Task success | 5/5 (100%) |
+| Of which infeasible requests | 2/2 |
+| Cases breaking a constraint | 0 |
+| Tool calls per case | 4.0 |
+| Reply latency, p50 / p95 | 8.1 s / 26.2 s |
+| The same without rate-limit waits | 8.1 s / 19.0 s |
+| Tokens | 46,965 in, 1,957 out |
+| Agent cost, per case / total | $0.0034 / $0.0169 |
+| Judge cost, total | $0.0003 |
+
+| Case | Request | Result | Reason |
+|---|---|---|---|
+| 6 | order from Spice House 7, whatever they recommend (infeasible) | error | Groq's daily limit was reached |
+
+**Extra cases**
+
+| | |
+|---|---|
+| Cases scored | 1 of 11 |
+| Errors, not scored | 0 |
+| Not run yet | 10 |
+| Task success | 1/1 (100%) |
+| Of which infeasible requests | 0/0 |
+| Cases breaking a constraint | 0 |
+| Tool calls per case | 5.0 |
+| Reply latency, p50 / p95 | 7.7 s / 14.6 s |
+| The same without rate-limit waits | 7.7 s / 14.6 s |
+| Tokens | 7,910 in, 293 out |
+| Agent cost, per case / total | $0.0028 / $0.0028 |
+| Judge cost, total | $0.0000 |
+
+No failures.
+
+Every case and how it is scored: [evals/report.md](evals/report.md).
+<!-- EVALS:END -->

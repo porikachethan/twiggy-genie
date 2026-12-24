@@ -35,6 +35,9 @@ class Reply:
     content: str = ""
     tool_call: ToolCall | None = None
     tokens: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    waited: float = 0.0  # Seconds spent waiting for Groq's rate limit.
 
 
 @lru_cache
@@ -53,8 +56,9 @@ async def complete(
     on_token: Callable[[str], None],
 ) -> Reply:
     """Get one model reply, passing its text to on_token as it arrives."""
+    waited = 0.0
     for attempt in range(1, TRIES + 1):
-        reply = Reply()
+        reply = Reply(waited=waited)
         try:
             await _stream(reply, messages, tools, tool_choice, on_token)
             return reply
@@ -66,6 +70,8 @@ async def complete(
             if attempt == TRIES or wait is None or wait > LONGEST_WAIT or reply.content:
                 raise
             await asyncio.sleep(wait)
+            if isinstance(error, groq.RateLimitError):
+                waited += wait
     raise AssertionError("unreachable")
 
 
@@ -91,6 +97,8 @@ async def _stream(
         usage = (chunk.x_groq and chunk.x_groq.usage) or chunk.usage
         if usage:
             reply.tokens = usage.total_tokens
+            reply.input_tokens = usage.prompt_tokens
+            reply.output_tokens = usage.completion_tokens
         if chunk.x_groq and chunk.x_groq.error:
             if "tool_use_failed" in chunk.x_groq.error:
                 raise BadToolCall(chunk.x_groq.error)

@@ -311,6 +311,8 @@ def test_request_settings_tools_and_totals(chat):
     assert len(ends[1]["args"]["query"]) == 41
     done = data_of(events, "done")
     assert (done["tool_calls"], done["tokens"]) == (2, 30)
+    assert (done["input_tokens"], done["output_tokens"]) == (24, 6)
+    assert done["rate_limit_ms"] == 0
     assert done["latency_ms"] > 0
 
 
@@ -341,8 +343,10 @@ def test_waits_for_retry_after_on_429(chat, monkeypatch):
 
     monkeypatch.setattr(llm, "asyncio", SimpleNamespace(sleep=sleep))
     limited = groq_error(429, "rate_limit_exceeded", **{"retry-after": "7"})
-    assert text_of(chat.say("hi", limited, limited, "Hello!")) == "Hello! "
+    events = chat.say("hi", limited, limited, "Hello!")
+    assert text_of(events) == "Hello! "
     assert waits == [7, 7]
+    assert data_of(events, "done")["rate_limit_ms"] == 14_000
 
     events = chat.say("hi", limited, limited, limited)
     assert names(events) == ["error", "done"]

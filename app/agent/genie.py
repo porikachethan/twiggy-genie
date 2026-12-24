@@ -62,6 +62,9 @@ async def run_turn(turn: chat.Turn, token: str, emit: Emit, started: float) -> N
         {
             "tool_calls": genie.tool_calls,
             "tokens": genie.tokens,
+            "input_tokens": genie.input_tokens,
+            "output_tokens": genie.output_tokens,
+            "rate_limit_ms": round(genie.waited * 1000),
             "latency_ms": round((time.monotonic() - started) * 1000),
         },
     )
@@ -74,6 +77,9 @@ class _Genie:
         self.new_messages: list[chat.Message] = []
         self.tool_calls = 0
         self.tokens = 0
+        self.input_tokens = 0
+        self.output_tokens = 0
+        self.waited = 0.0
         self.finished = False
 
     async def answer(self, toolbox: Toolbox) -> None:
@@ -117,6 +123,9 @@ class _Genie:
                     lambda text: self.emit("token", {"text": text}),
                 )
                 self.tokens += reply.tokens
+                self.input_tokens += reply.input_tokens
+                self.output_tokens += reply.output_tokens
+                self.waited += reply.waited
                 if reply.tool_call is None:
                     if reply.content.strip():
                         self._finish(reply.content)
