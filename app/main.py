@@ -1,8 +1,12 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DataError
 
+from app.mcp_server import BearerAuth, mcp
 from app.routes import cart, orders, restaurants, users
 from app.routes.deps import DbSession
 from app.services import errors
@@ -17,11 +21,24 @@ STATUS_CODES: dict[type[errors.ServiceError], int] = {
     GuardrailError: 409,
 }
 
-app = FastAPI(title="Twiggy")
+# Importing app.mcp_server registered the tools. This also creates mcp.session_manager.
+mcp_app = mcp.streamable_http_app()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async with mcp.session_manager.run():
+        yield
+
+
+app = FastAPI(title="Twiggy", lifespan=lifespan)
+app.add_middleware(BearerAuth)
 app.include_router(users.router)
 app.include_router(restaurants.router)
 app.include_router(cart.router)
 app.include_router(orders.router)
+# Not app.mount: the MCP app already serves /mcp, so mounting would give /mcp/mcp.
+app.router.routes.extend(mcp_app.routes)
 
 
 @app.exception_handler(errors.ServiceError)

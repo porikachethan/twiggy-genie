@@ -17,6 +17,10 @@ Use a new session for each call, as the routes do.
 Tests create a temporary schema in `DATABASE_URL` (or `TEST_DATABASE_URL`, if set)
 and drop it afterwards. They never see the seeded tables.
 
+The MCP server is at `/mcp` (streamable HTTP) and takes the same bearer tokens as the API.
+Its tools are in `app/mcp_server.py` and only call the services. When deploying, add the
+public host name to `ALLOWED_HOSTS`, or `/mcp` rejects every request.
+
 Safety rules live in `app/services/guardrails.py` and are applied by the services:
 allergens, diet, closed restaurants and order confirmation. Orders are placed in two
 steps, `preview_order` then `place_order`.

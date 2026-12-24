@@ -8,6 +8,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
+# On import, because app.mcp_server reads ALLOWED_HOSTS while it is being imported.
+load_dotenv(ROOT / ".env")
 
 
 @dataclass(frozen=True)
@@ -26,7 +28,6 @@ def _required(name: str) -> str:
 
 @lru_cache
 def get_settings() -> Settings:
-    load_dotenv(ROOT / ".env")
     step = float(os.getenv("SIM_STEP_SECONDS", "20"))
     if step <= 0:
         raise RuntimeError("SIM_STEP_SECONDS must be greater than 0")

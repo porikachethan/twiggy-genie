@@ -54,8 +54,8 @@ def lock_user(session: Session, user_id: int) -> User:
     return user
 
 
-def authenticate(session: Session, token: str) -> int:
-    """Return the id of the user a token belongs to."""
+def read_token(token: str) -> int:
+    """Return the user id in a valid token, without checking that the user exists."""
     try:
         claims = jwt.decode(
             token,
@@ -63,10 +63,14 @@ def authenticate(session: Session, token: str) -> int:
             algorithms=[JWT_ALGORITHM],
             options={"require": ["sub", "exp"]},
         )
-        user_id = int(claims["sub"])
+        return int(claims["sub"])
     except (jwt.InvalidTokenError, ValueError):
         raise Unauthorized("invalid_token", "The token is invalid or has expired.") from None
-    return get_user(session, user_id).id
+
+
+def authenticate(session: Session, token: str) -> int:
+    """Return the id of the user a token belongs to."""
+    return get_user(session, read_token(token)).id
 
 
 def signup(session: Session, data: SignupRequest) -> str:

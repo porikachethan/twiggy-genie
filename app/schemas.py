@@ -1,4 +1,4 @@
-"""Validated inputs, shared by the routes and (later) the MCP server."""
+"""Validated inputs, shared by the routes and the MCP server."""
 
 from typing import Annotated, Literal
 
