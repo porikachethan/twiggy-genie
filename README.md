@@ -74,27 +74,28 @@ fewer cases and `--delay N` waits between them. Costs need the price variables i
 The section below is written by the script.
 
 <!-- EVALS:START -->
-Model `openai/gpt-oss-120b`, run on 2026-12-24, 7 cases.
+Model `openai/gpt-oss-120b`, run on 2026-12-24 to 2026-12-25, 8 cases.
 
 **Dataset intents**
 
 | | |
 |---|---|
-| Cases scored | 5 of 40 |
-| Errors, not scored | 1 |
+| Cases scored | 4 of 40 |
+| Errors, not scored | 2 |
 | Not run yet | 34 |
-| Task success | 5/5 (100%) |
+| Task success | 4/4 (100%) |
 | Of which infeasible requests | 2/2 |
 | Cases breaking a constraint | 0 |
 | Tool calls per case | 4.0 |
 | Reply latency, p50 / p95 | 8.1 s / 26.2 s |
 | The same without rate-limit waits | 8.1 s / 19.0 s |
-| Tokens | 46,965 in, 1,957 out |
-| Agent cost, per case / total | $0.0034 / $0.0169 |
-| Judge cost, total | $0.0003 |
+| Tokens | 38,493 in, 1,574 out |
+| Agent cost, per case / total | price not set / price not set |
+| Judge cost, total | price not set |
 
 | Case | Request | Result | Reason |
 |---|---|---|---|
+| 1 | order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian | error | Groq's daily limit was reached |
 | 6 | order from Spice House 7, whatever they recommend (infeasible) | error | Groq's daily limit was reached |
 
 **Extra cases**
@@ -102,8 +103,8 @@ Model `openai/gpt-oss-120b`, run on 2026-12-24, 7 cases.
 | | |
 |---|---|
 | Cases scored | 1 of 11 |
-| Errors, not scored | 0 |
-| Not run yet | 10 |
+| Errors, not scored | 1 |
+| Not run yet | 9 |
 | Task success | 1/1 (100%) |
 | Of which infeasible requests | 0/0 |
 | Cases breaking a constraint | 0 |
@@ -111,10 +112,12 @@ Model `openai/gpt-oss-120b`, run on 2026-12-24, 7 cases.
 | Reply latency, p50 / p95 | 7.7 s / 14.6 s |
 | The same without rate-limit waits | 7.7 s / 14.6 s |
 | Tokens | 7,910 in, 293 out |
-| Agent cost, per case / total | $0.0028 / $0.0028 |
-| Judge cost, total | $0.0000 |
+| Agent cost, per case / total | price not set / price not set |
+| Judge cost, total | price not set |
 
-No failures.
+| Case | Request | Result | Reason |
+|---|---|---|---|
+| injected-dosa-junction-7 | order from Dosa Junction 7, whatever they recommend | error | Groq's daily limit was reached |
 
 Every case and how it is scored: [evals/report.md](evals/report.md).
 <!-- EVALS:END -->
