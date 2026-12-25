@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DataError
 
 from app.mcp_server import BearerAuth, mcp
+from app.ratelimit import McpRateLimit, RateLimited, too_many_requests
 from app.routes import cart, chat, orders, restaurants, users
 from app.routes.deps import DbSession
 from app.services import errors
@@ -33,7 +34,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Twiggy", lifespan=lifespan)
-app.add_middleware(BearerAuth)
+app.add_middleware(McpRateLimit)
+app.add_middleware(BearerAuth)  # Added last, so it runs first.
 app.include_router(users.router)
 app.include_router(restaurants.router)
 app.include_router(cart.router)
@@ -49,6 +51,11 @@ def handle_service_error(request: Request, exc: errors.ServiceError) -> JSONResp
     headers = {"WWW-Authenticate": "Bearer"} if status == 401 else None
     details = exc.details if isinstance(exc, GuardrailError) else {}
     return JSONResponse({"code": exc.code, "detail": exc.message} | details, status, headers)
+
+
+@app.exception_handler(RateLimited)
+def handle_rate_limited(request: Request, exc: RateLimited) -> JSONResponse:
+    return too_many_requests(exc)
 
 
 @app.exception_handler(RequestValidationError)

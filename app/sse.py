@@ -19,7 +19,26 @@ def format_event(name: str, data: dict[str, Any]) -> str:
 def sse_response(events: AsyncIterator[str]) -> StreamingResponse:
     # X-Accel-Buffering stops nginx-style proxies from holding events back.
     headers = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
-    return StreamingResponse(events, media_type="text/event-stream", headers=headers)
+    return StreamingResponse(_with_pings(events), media_type="text/event-stream", headers=headers)
+
+
+async def _with_pings(events: AsyncIterator[str]) -> AsyncIterator[str]:
+    """Send a comment after every PING_SECONDS of silence, so proxies keep the stream open."""
+    upcoming = asyncio.ensure_future(anext(events, None))
+    try:
+        while True:
+            # Unlike wait_for, wait leaves the pending event running on a timeout.
+            done, _ = await asyncio.wait({upcoming}, timeout=PING_SECONDS)
+            if not done:
+                yield ": ping\n\n"
+                continue
+            event = upcoming.result()
+            if event is None:
+                return
+            yield event
+            upcoming = asyncio.ensure_future(anext(events, None))
+    finally:
+        upcoming.cancel()
 
 
 async def stream_work(
@@ -41,12 +60,5 @@ async def stream_work(
     task = asyncio.create_task(run())
     _running.add(task)  # The event loop itself keeps only a weak reference.
     task.add_done_callback(_running.discard)
-    while True:
-        try:
-            event = await asyncio.wait_for(queue.get(), PING_SECONDS)
-        except TimeoutError:
-            yield ": ping\n\n"
-            continue
-        if event is None:
-            return
+    while (event := await queue.get()) is not None:
         yield event

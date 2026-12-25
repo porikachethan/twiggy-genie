@@ -1,0 +1,12 @@
+# Only what the Dockerfile copies. In particular .env must never get into an image.
+*
+!pyproject.toml
+!uv.lock
+!app
+!data/restaurants.json
+!data/dishes.json
+!web
+web/node_modules
+web/dist
+**/__pycache__
+**/.env*

@@ -1,10 +1,11 @@
 import time
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 
 from app.agent.genie import run_turn
+from app.ratelimit import limit_chat
 from app.routes.deps import Credentials, DbSession, UserId
 from app.schemas import ChatRequest
 from app.services import chat
@@ -13,7 +14,7 @@ from app.sse import sse_response, stream_work
 router = APIRouter(prefix="/api/chat", tags=["chat"])
 
 
-@router.post("")
+@router.post("", dependencies=[Depends(limit_chat)])
 def send(
     body: ChatRequest, user_id: UserId, credentials: Credentials, session: DbSession
 ) -> StreamingResponse:

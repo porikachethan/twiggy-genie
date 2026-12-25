@@ -48,6 +48,25 @@ ends the turn, and only a plain yes as the next message places the order, in cod
 
 A database from before the chat was added needs `python -m app.seed` again for the new tables.
 
+## Deploying
+
+```sh
+docker build -t twiggy .
+docker run --env-file .env -p 8000:8000 twiggy
+docker run --env-file .env twiggy python -m app.seed      # once, for a new database
+```
+
+The image contains the web UI but no `.env`: set the variables on the host. Add the public
+host name to `ALLOWED_HOSTS` and keep `127.0.0.1:*`, which Genie uses to reach `/mcp`.
+
+Requests per minute are limited in `app/ratelimit.py`: 20 chat messages per user and 20 logins
+per IP address, with far higher limits on `/api/eval/token` and `/mcp`. Beyond them the answer
+is a 429 with `Retry-After`. The counts are in memory, so run one process. Behind a proxy with
+a public address, add it to `FORWARDED_ALLOW_IPS`, or everyone shares the proxy's login limit.
+Do not use `*`, which lets clients invent an address.
+
+Silent event streams get a comment every 15 seconds so that proxies keep them open.
+
 ## Safety
 
 Safety rules live in `app/services/guardrails.py` and are applied by the services:

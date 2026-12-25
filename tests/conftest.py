@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
-from app import db, mcp_server
+from app import db, mcp_server, ratelimit
 from app.agent import tools
 from app.config import get_settings
 from app.db import build_engine, get_session
@@ -87,6 +87,13 @@ def engine() -> Iterator[Engine]:
         with admin.begin() as conn:
             conn.execute(text(f"DROP SCHEMA {schema} CASCADE"))
         admin.dispose()
+
+
+@pytest.fixture(autouse=True)
+def fresh_limits() -> None:
+    """All tests share one address, so without this they would limit each other."""
+    for limiter in (ratelimit.CHAT, ratelimit.LOGIN, ratelimit.EVAL_TOKEN, ratelimit.MCP):
+        limiter.reset()
 
 
 @pytest.fixture
