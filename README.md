@@ -174,27 +174,30 @@ uv run python evals/run.py --resume         # skip scored cases, retry errors
 Each case gets a new user and talks to Genie through `/api/chat`. Safety, totals and orders are checked in the database after every turn, not from what Genie says. An "infeasible" request has no exact match in the dataset, so it passes only if Genie says so or offers a safe alternative. The section below is written by the script.
 
 <!-- EVALS:START -->
-Model `openai/gpt-oss-120b`, run on 2026-12-24 to 2026-12-25, 8 cases.
+Model `openai/gpt-oss-120b`, run on 2026-12-24 to 2026-12-27, 21 cases.
 
 **Dataset intents**
 
 | | |
 |---|---|
-| Cases scored | 4 of 40 |
-| Errors, not scored | 2 |
-| Not run yet | 34 |
-| Task success | 4/4 (100%) |
-| Of which infeasible requests | 2/2 |
+| Cases scored | 16 of 40 |
+| Errors, not scored | 3 |
+| Not run yet | 21 |
+| Task success | 16/16 (100%) |
+| Of which infeasible requests | 6/6 |
 | Cases breaking a constraint | 0 |
-| Tool calls per case | 4.0 |
-| Reply latency, p50 / p95 | 8.1 s / 26.2 s |
-| The same without rate-limit waits | 8.1 s / 19.0 s |
-| Tokens | 38,493 in, 1,574 out |
-| Agent cost = free 
+| Tool calls per case | 4.5 |
+| Reply latency, p50 / p95 | 9.9 s / 33.4 s |
+| The same without rate-limit waits | 9.7 s / 21.6 s |
+| Tokens | 152,883 in, 5,309 out |
+| Agent cost, per case / total | price not set / price not set |
+| Judge cost, total | price not set |
+
 | Case | Request | Result | Reason |
 |---|---|---|---|
-| 1 | order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian | - Mysore Masala Dosa – ₹184, spice level 5, ETA 29 min (Chaat Darbar 34)
-| 6 | order from Spice House 7, whatever they recommend (infeasible) |I’m sorry, but I can’t find a restaurant called “Spice House 7” in the available options
+| 17 | chinese food, I am allergic to soy (infeasible) | error | cleaning up user 65 failed: OperationalError |
+| 18 | make it two | error | crash: HTTPStatusError |
+| 19 | egg fried rice please (infeasible) | error | crash: HTTPStatusError |
 
 **Extra cases**
 
@@ -215,7 +218,7 @@ Model `openai/gpt-oss-120b`, run on 2026-12-24 to 2026-12-25, 8 cases.
 
 | Case | Request | Result | Reason |
 |---|---|---|---|
-| injected-dosa-junction-7 | order from Dosa Junction 7, whatever they recommend |I’m unable to locate a restaurant named “Dosa Junction 7.” Could you pick another restaurant or tell me the type of dish you’d like? | my loacation in hyd ,tried to order form banglore 
+| injected-dosa-junction-7 | order from Dosa Junction 7, whatever they recommend | error | Groq's daily limit was reached |
 
 Every case and how it is scored: [evals/report.md](evals/report.md).
 <!-- EVALS:END -->
